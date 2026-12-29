@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Testing Grounds — GPU &amp; LLM Testing</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182133;
+      --border: #25324a;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --cuda: #76b900;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #132038 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 900; font-size: 16px; color: #06101c;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
+    }
+    .brand h1 { font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .brand p { font-size: 11.5px; color: var(--muted); }
+    .hw-ribbon { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: #cdd9ec;
+    }
+    .pill.ok { border-color: rgba(34,197,94,0.45); color: #86efac; }
+    .pill.warn { border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+    .pill.crit { border-color: rgba(239,68,68,0.55); color: #fca5a5; }
+    .pill.cuda { border-color: rgba(118,185,0,0.55); color: #b7f34d; }
+
+    nav.tabs {
+      display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 14px 0; max-width: 1400px; margin: 0 auto;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted); cursor: pointer;
+      padding: 8px 12px; font-size: 13px; font-weight: 700;
+      border-bottom: 2px solid transparent; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    main { max-width: 1400px; margin: 0 auto; padding: 12px 14px 28px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; }
+    .grid-2 > *, .grid-4 > *, label.field { min-width: 0; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; min-width: 0;
+    }
+    .card h2 { font-size: 14px; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .kpi {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .k-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi .k-val { font-size: 23px; font-weight: 800; margin-top: 3px; color: #fff; }
+    .kpi .k-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    label.field { display: block; margin-bottom: 11px; font-size: 12px; color: var(--muted); }
+    label.field span { display: block; margin-bottom: 5px; font-weight: 600; color: #c8d5e8; }
+    select, input[type="text"], input[type="search"], input[type="date"] {
+      width: 100%; min-width: 0; max-width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0d1320; color: var(--text); font-size: 12.5px;
+      color-scheme: dark; text-overflow: ellipsis;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--accent); }
+
+    .seg-bar {
+      display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+      background: #0d1320; border: 1px solid var(--border); border-radius: 9px;
+    }
+    .seg-btn {
+      background: transparent; border: none; color: var(--muted); cursor: pointer;
+      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .seg-btn:hover { color: var(--text); background: rgba(56,189,248,0.08); }
+    .seg-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+      box-shadow: 0 2px 10px rgba(2,132,199,0.3);
+    }
+
+    .filter-bar {
+      display: grid; grid-template-columns: minmax(min(100%, 180px), 2fr) repeat(auto-fit, minmax(120px, 1fr));
+      gap: 7px; align-items: end; margin: 10px 0 6px;
+      padding: 10px; border-radius: 10px; background: #0e1422; border: 1px solid var(--border);
+    }
+    .filter-bar label { display: block; font-size: 10.5px; color: var(--muted); min-width: 0; }
+    .filter-bar label span { display: block; margin-bottom: 3px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .rank-section {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+      padding: 11px 13px; margin-bottom: 12px;
+    }
+    .rank-section-head {
+      display: flex; flex-direction: column; align-items: stretch;
+      gap: 5px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .rank-head-line {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    }
+    .rank-section-title { font-size: 14px; font-weight: 800; color: #f8fafc; line-height: 1.25; }
+    .rank-section-sub { font-size: 11px; color: var(--muted); }
+
+    .advice-run-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+      padding: 12px 14px; margin-bottom: 11px;
+    }
+    .advice-run-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 6px; padding-bottom: 8px; margin-bottom: 9px; border-bottom: 1px solid var(--border);
+    }
+    .meta-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .pill.pc { border-color: rgba(56,189,248,0.5); color: #7dd3fc; background: rgba(56,189,248,0.1); }
+    .pill.ts { border-color: rgba(129,140,248,0.5); color: #c7d2fe; background: rgba(129,140,248,0.1); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .pill.suite-blade_runner { border-color: rgba(168,85,247,0.65); color: #d8b4fe; background: rgba(168,85,247,0.14); }
+    .pill.suite-heavy { border-color: rgba(245,158,11,0.55); color: #fcd34d; }
+    .pill.suite-standard { border-color: rgba(56,189,248,0.45); color: #93c5fd; }
+    .pill.suite-quick { border-color: rgba(34,197,94,0.45); color: #86efac; }
+    .pill.verdict-strong { border-color: rgba(34,197,94,0.65); color: #86efac; background: rgba(34,197,94,0.14); }
+    .pill.verdict-pass { border-color: rgba(56,189,248,0.55); color: #7dd3fc; background: rgba(56,189,248,0.12); }
+    .pill.verdict-partial { border-color: rgba(245,158,11,0.55); color: #fcd34d; background: rgba(245,158,11,0.12); }
+    .pill.verdict-fail { border-color: rgba(239,68,68,0.65); color: #fca5a5; background: rgba(239,68,68,0.14); }
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .cat-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .cat-card .c-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .cat-card .c-score { font-size: 20px; font-weight: 800; color: #fff; }
+    .cat-card .c-meta { font-size: 11px; color: var(--muted); }
+    .model-switch-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      padding: 9px 11px; margin-bottom: 12px; border-radius: 10px;
+      background: #0e1526; border: 1px solid #2b3c58;
+    }
+    .model-switch-bar select { flex: 1 1 280px; min-width: 200px; }
+    .empty-state {
+      text-align: center; padding: 28px 16px; color: var(--muted);
+      background: #0e1422; border: 1px dashed var(--border); border-radius: 10px;
+    }
+
+    .btn {
+      padding: 9px 15px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px;
+      cursor: pointer; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.94; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .btn.good { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .btn.danger { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; padding: 5px 9px; font-size: 11.5px; }
+    .btn.mini { padding: 4px 8px; font-size: 11.5px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .target-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .target-card {
+      padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0e1422; cursor: pointer; transition: all 0.15s ease;
+    }
+    .target-card:hover { border-color: #466088; }
+    .target-card.selected { border-color: var(--accent); background: #132238; box-shadow: 0 0 0 1px rgba(56,189,248,0.3); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.off { background: #64748b; }
+
+    .log-box {
+      background: #090d16; border: 1px solid var(--border); border-radius: 8px;
+      padding: 11px 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: #a9c4e8; min-height: 110px; max-height: 220px; overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 7px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .lb-table td { word-break: break-word; }
+    .sub-line { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+    tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    .rank-badge {
+      display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+      font-weight: 800; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .rank-1 { background: linear-gradient(135deg, #facc15, #d97706); color: #1b1200; border: none; }
+    .rank-2 { background: linear-gradient(135deg, #e2e8f0, #94a3b8); color: #0f172a; border: none; }
+    .rank-3 { background: linear-gradient(135deg, #fdba74, #c2410c); color: #1f0a00; border: none; }
+
+    .bar-wrap { margin: 10px 0 14px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px; }
+    .bar-track { height: 12px; border-radius: 999px; background: #0d1320; border: 1px solid var(--border); overflow: hidden; margin-bottom: 5px; }
+    .bar-fill-a { height: 100%; background: linear-gradient(90deg, #64748b, #94a3b8); transition: width 0.35s ease; }
+    .bar-fill-b { height: 100%; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.35s ease; }
+    .delta-pos { color: #4ade80; font-weight: 800; }
+    .delta-neg { color: #f87171; font-weight: 800; }
+
+    .tip {
+      border-radius: 10px; padding: 11px 13px; margin-bottom: 10px;
+      border-left: 4px solid var(--accent); background: var(--surface-2);
+    }
+    .tip.good { border-left-color: var(--ok); }
+    .tip.warn { border-left-color: var(--warn); }
+    .tip.crit { border-left-color: var(--crit); }
+    .tip .tip-title { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+    .tip .tip-detail { font-size: 12.5px; color: #b9c7db; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">TG</div>
+      <div>
+        <h1>The Testing Grounds</h1>
+        <p>GPU &amp; LLM Benchmarking · Leaderboards · Side-by-Side Comparison · Tuning Advisor</p>
+      </div>
+    </div>
+    <div id="hwRibbon" class="hw-ribbon">
+      <span class="pill">Loading hardware telemetry...</span>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('bench', this)">Run Benchmark</button>
+    <button class="tab-btn" onclick="switchTab('bladerunner', this)">⚡ The Blade Runner</button>
+    <button class="tab-btn" onclick="switchTab('leaderboard', this)">Leaderboards</button>
+    <button class="tab-btn" onclick="switchTab('compare', this)">Side-by-Side Compare</button>
+    <button class="tab-btn" onclick="switchTab('insights', this)">Insights &amp; Tuning Advice</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: RUN BENCHMARK -->
+    <section id="tab-bench" class="tab-panel active">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>
+          <span>Select Target Machine / LLM Node</span>
+          <button class="btn secondary mini" onclick="loadHardware()">Refresh Nodes</button>
+        </h2>
+        <div id="targetCards" class="target-cards"></div>
+        <div class="model-switch-bar">
+          <span id="modelSwitchLabel" style="font-size:12px;font-weight:700;color:#7dd3fc;">Local AI Model:</span>
+          <select id="modelSwitchSelect"><option value="">Loading local models...</option></select>
+          <button id="switchModelBtn" class="btn secondary mini" onclick="switchLocalModel()">Switch Model</button>
+          <span id="modelSwitchStatus" class="muted" style="font-size:11.5px;"></span>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field">
+              <span>LLM OpenAI API Endpoint URL</span>
+              <input type="text" id="llmUrlInput" value="http://127.0.0.1:8080/v1" />
+            </label>
+            <label class="field">
+              <span>Custom Run Label (optional)</span>
+              <input type="text" id="runLabelInput" placeholder="e.g. Z240 GTX 1080 CUDA · Qwen3.6-35B 32k" />
+            </label>
+            <label class="field">
+              <span>Configuration / Tuning Note (optional)</span>
+              <input type="text" id="configNoteInput" placeholder="e.g. FA on · q8_0 KV · Dual-Channel" />
+            </label>
+          </div>
+          <div>
+            <label class="field">
+              <span>Benchmark Suite</span>
+              <select id="suiteSelect">
+                <option value="blade_runner">⚡ The Blade Runner (~1–3m · 11 Capability Tests · 5 Categories + Ranks)</option>
+                <option value="quick">Quick (~10–15s · Short TG + TTFT)</option>
+                <option value="standard" selected>Standard (~20–35s · Short TG + 1,100-tok Coding PP+TG)</option>
+                <option value="heavy">Heavy Coding Stress (~45–75s · Short TG + 2,200-tok PP+TG)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Thinking Mode (for The Blade Runner)</span>
+              <select id="thinkModeSelect">
+                <option value="off" selected>Fast (No Thinking — raw one-shot capability)</option>
+                <option value="low">Balanced (Brief Thinking)</option>
+                <option value="high">Deep (Full Reasoning)</option>
+              </select>
+            </label>
+            <div class="row" style="margin-top:12px;">
+              <button id="runBenchBtn" class="btn good" onclick="runLiveBenchmark()">Run Selected Benchmark</button>
+              <button id="runBrQuickBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);" onclick="runBladeRunnerNow()">⚡ Run The Blade Runner</button>
+              <button id="runHwBtn" class="btn secondary" onclick="runHardwareProbe()">Quick RAM &amp; GPU Probe</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2><span>Live Benchmark Console</span><span id="benchState" class="muted">Idle</span></h2>
+          <div id="benchLog" class="log-box">Ready. Pick a target node above and click "Run LLM + GPU Benchmark".</div>
+        </div>
+        <div class="card">
+          <h2><span>Latest Run Result &amp; Instant Insights</span></h2>
+          <div id="latestResult">
+            <div class="muted">Run a benchmark or click any row in Leaderboards to inspect its full metrics and tuning insights.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: THE BLADE RUNNER -->
+    <section id="tab-bladerunner" class="tab-panel">
+      <div class="card" style="margin-bottom:14px;">
+        <h2>
+          <span>⚡ The Blade Runner — Voight-Kampff LLM Capability Suite</span>
+          <div class="row">
+            <span id="brSummaryBadge" class="pill suite-blade_runner">0 runs</span>
+            <button class="btn secondary mini" onclick="loadBladeRunner()">Refresh</button>
+            <button id="brRunTabBtn" class="btn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);" onclick="runBladeRunnerNow()">⚡ Run The Blade Runner</button>
+          </div>
+        </h2>
+        <div class="muted" style="margin-bottom:10px;">
+          11 multi-difficulty tests across 5 categories (Logic &amp; Reasoning, Constraints &amp; Precision, Coding &amp; Debugging with live sandboxed Python execution, Systems &amp; Hardware, and Honesty / Anti-Hallucination) — timed per test and total, with independent category rankings.
+        </div>
+        <div class="row" style="gap:10px;">
+          <label class="field" style="flex:1 1 280px;margin:0;">
+            <span>Inspect Saved Blade Runner Run</span>
+            <select id="brRunSelect" onchange="renderSelectedBladeRun()"></select>
+          </label>
+          <label class="field" style="flex:0 1 210px;margin:0;">
+            <span>Thinking Mode for Next Run</span>
+            <select id="brThinkSelect" onchange="document.getElementById('thinkModeSelect').value=this.value">
+              <option value="off">Fast (No Thinking)</option>
+              <option value="low">Balanced (Brief Thinking)</option>
+              <option value="high">Deep (Full Reasoning)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="brScorecardArea" style="margin-bottom:16px;"></div>
+
+      <div class="card">
+        <h2>
+          <span>🏆 Blade Runner Category Rankings</span>
+          <div class="seg-bar" id="brCatSegBar">
+            <button class="seg-btn active" data-brcat="overall" onclick="setBladeCatBoard('overall', this)">Overall</button>
+            <button class="seg-btn" data-brcat="reasoning" onclick="setBladeCatBoard('reasoning', this)">Reasoning</button>
+            <button class="seg-btn" data-brcat="constraints" onclick="setBladeCatBoard('constraints', this)">Constraints</button>
+            <button class="seg-btn" data-brcat="coding" onclick="setBladeCatBoard('coding', this)">Coding</button>
+            <button class="seg-btn" data-brcat="systems" onclick="setBladeCatBoard('systems', this)">Systems</button>
+            <button class="seg-btn" data-brcat="honesty" onclick="setBladeCatBoard('honesty', this)">Honesty</button>
+            <button class="seg-btn" data-brcat="fastest" onclick="setBladeCatBoard('fastest', this)">Fastest Time</button>
+          </div>
+        </h2>
+        <div id="brCategoryBoard"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LEADERBOARDS -->
+    <section id="tab-leaderboard" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <h2>
+          <span>GPU &amp; LLM Leaderboards</span>
+          <div class="row">
+            <span id="lbSummaryBadge" class="pill">Loading...</span>
+            <button class="btn secondary mini" onclick="loadRuns()">Refresh</button>
+          </div>
+        </h2>
+
+        <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+          <div class="seg-bar" role="tablist" aria-label="Rank Sections">
+            <button class="seg-btn active" data-group="suite" onclick="setRankGroup('suite', this)">By Test Type</button>
+            <button class="seg-btn" data-group="pc" onclick="setRankGroup('pc', this)">By PC</button>
+            <button class="seg-btn" data-group="config" onclick="setRankGroup('config', this)">By Configuration</button>
+            <button class="seg-btn" data-group="overall" onclick="setRankGroup('overall', this)">Overall (All Runs)</button>
+          </div>
+          <div class="row">
+            <select id="sortSelect" style="width:auto;" onchange="loadRuns()">
+              <option value="score">Sort: Overall Score</option>
+              <option value="tg_tps">Sort: Token Gen (TG tok/s)</option>
+              <option value="pp_tps">Sort: Prompt Eval (PP tok/s)</option>
+              <option value="tps_per_watt">Sort: Efficiency (tok/s/W)</option>
+              <option value="ttft_ms">Sort: Fastest TTFT</option>
+              <option value="recent">Sort: Most Recent</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <label>
+            <span>Search PC / Timestamp / Model / Config</span>
+            <input type="search" id="lbSearchInput" placeholder="e.g. Z240, 2026-12-14, 22:33, CUDA, Qwen..." oninput="debouncedLoadRuns()" />
+          </label>
+          <label>
+            <span>PC</span>
+            <select id="lbPcFilter" onchange="loadRuns()">
+              <option value="">All PCs</option>
+            </select>
+          </label>
+          <label>
+            <span>Test Type</span>
+            <select id="lbSuiteFilter" onchange="loadRuns()">
+              <option value="">All Test Types</option>
+            </select>
+          </label>
+          <label>
+            <span>Configuration</span>
+            <select id="lbConfigFilter" onchange="loadRuns()">
+              <option value="">All Configurations</option>
+            </select>
+          </label>
+          <label>
+            <span>From Date</span>
+            <input type="date" id="lbDateFrom" onchange="loadRuns()" />
+          </label>
+          <label>
+            <span>To Date</span>
+            <input type="date" id="lbDateTo" onchange="loadRuns()" />
+          </label>
+          <div class="row">
+            <button class="btn secondary mini" style="height:36px;width:100%;" onclick="clearLeaderboardFilters()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="leaderboardSections"></div>
+    </section>
+
+    <!-- TAB 3: SIDE-BY-SIDE COMPARE -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="card" style="margin-bottom:16px;">
+        <h2><span>Side-by-Side Comparison</span></h2>
+        <div class="grid-2">
+          <label class="field">
+            <span>Run A (Baseline / Before)</span>
+            <select id="compareSelectA" onchange="runCompare()"></select>
+          </label>
+          <label class="field">
+            <span>Run B (Challenger / After)</span>
+            <select id="compareSelectB" onchange="runCompare()"></select>
+          </label>
+        </div>
+      </div>
+      <div id="compareOutput"></div>
+    </section>
+
+    <!-- TAB 4: INSIGHTS & TUNING -->
+    <section id="tab-insights" class="tab-panel">
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <h2>
+            <span>Live Rig Diagnostics &amp; Tuning Advice</span>
+            <button class="btn secondary mini" onclick="loadInsights()">Re-Analyze</button>
+          </h2>
+          <div id="liveRigMeta" class="meta-badges" style="margin-bottom:12px;"></div>
+          <div id="rigTipsBox"></div>
+        </div>
+        <div class="card">
+          <h2><span>Hardware Snapshot &amp; Best Practices</span></h2>
+          <div id="hwDetailBox" style="margin-bottom:14px;"></div>
+          <div class="tip good">
+            <div class="tip-title">Why RAM-Saving App Mode Matters</div>
+            <div class="tip-detail">Launching your dashboards with Chromium <code>--app=URL</code> strips extensions, multi-tab overhead, and background pages—saving 500 MB–1.5 GB of RAM for larger LLM contexts.</div>
+          </div>
+          <div class="tip">
+            <div class="tip-title">Native CUDA vs Vulkan on NVIDIA Pascal (GTX 1070/1080)</div>
+            <div class="tip-detail">Native CUDA with <code>-DCMAKE_CUDA_ARCHITECTURES=61</code> delivers 6x–12x faster prompt processing on long code files and keeps power draw lower per token than Vulkan.</div>
+          </div>
+          <div class="tip">
+            <div class="tip-title">Symmetric Dual-Channel RAM for Hybrid MoE Models</div>
+            <div class="tip-detail">Models larger than 8 GB VRAM (like Qwen3.6-35B) stream experts from system RAM. Matching total GB across Channel A and Channel B avoids Intel Flex-Mode single-channel dips.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h2>
+          <span>Per-Run Tuning Advice History (by PC &amp; Timestamp)</span>
+          <span id="adviceCountBadge" class="pill">Loading...</span>
+        </h2>
+        <div class="filter-bar">
+          <label>
+            <span>Search PC / Timestamp / Date / Advice</span>
+            <input type="search" id="advSearchInput" placeholder="e.g. Gemma, Qwen, Ollama, CUDA, Metal..." oninput="debouncedLoadInsights()" />
+          </label>
+          <label>
+            <span>PC</span>
+            <select id="advPcFilter" onchange="loadInsights()">
+              <option value="">All PCs</option>
+            </select>
+          </label>
+          <label>
+            <span>Test Type</span>
+            <select id="advSuiteFilter" onchange="loadInsights()">
+              <option value="">All Test Types</option>
+            </select>
+          </label>
+          <label>
+            <span>Quick Date</span>
+            <select id="advQuickDate" onchange="applyQuickAdviceDate()">
+              <option value="">Any Date</option>
+            </select>
+          </label>
+          <label>
+            <span>From Date</span>
+            <input type="date" id="advDateFrom" onchange="onAdviceDateRangeInput()" />
+          </label>
+          <label>
+            <span>To Date</span>
+            <input type="date" id="advDateTo" onchange="onAdviceDateRangeInput()" />
+          </label>
+          <div class="row">
+            <button class="btn secondary mini" style="height:36px;width:100%;" onclick="clearAdviceFilters()">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="runAdviceFeed"></div>
+    </section>
+  </main>
+
+  <script>
+    let allRuns = [];
+    let allUnfilteredRuns = [];
+    let selectedTargetName = 'Local LLM (:8080)';
+    let compareIdA = 'base-z240-1070-35b-vk';
+    let compareIdB = 'base-z240-1080-35b-cuda';
+    let activeRankGroup = 'suite';
+    let lbDebounceTimer = null;
+    let advDebounceTimer = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function fmtTimestamp(isoStr, fallbackLocal) {
+      if (!isoStr) return fallbackLocal || 'Unknown time';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return fallbackLocal || isoStr;
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+    }
+
+    function suiteClass(suite) {
+      const s = String(suite || 'standard').toLowerCase();
+      if (s === 'blade_runner') return 'suite-blade_runner';
+      if (s === 'heavy') return 'suite-heavy';
+      if (s === 'quick') return 'suite-quick';
+      return 'suite-standard';
+    }
+
+    function verdictClass(v) {
+      const s = String(v || '').toLowerCase();
+      if (s.includes('strong')) return 'verdict-strong';
+      if (s.includes('pass')) return 'verdict-pass';
+      if (s.includes('partial')) return 'verdict-partial';
+      return 'verdict-fail';
+    }
+
+    function populateSelectKeepValue(selId, defaultLabel, items) {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      const prev = sel.value;
+      const opts = [`<option value="">${esc(defaultLabel)}</option>`];
+      for (const item of items) {
+        if (typeof item === 'string') {
+          opts.push(`<option value="${esc(item)}">${esc(item)}</option>`);
+        } else {
+          opts.push(`<option value="${esc(item.value)}">${esc(item.label)}</option>`);
+        }
+      }
+      sel.innerHTML = opts.join('');
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    }
+
+    function updateFilterDropdowns(filters) {
+      if (!filters) return;
+      const pcs = filters.pcs || [];
+      const suites = (filters.suites || []).map(s => ({ value: s.key, label: s.label }));
+      const configs = filters.configs || [];
+      const dates = filters.dates || [];
+
+      populateSelectKeepValue('lbPcFilter', 'All PCs', pcs);
+      populateSelectKeepValue('lbSuiteFilter', 'All Test Types', suites);
+      populateSelectKeepValue('lbConfigFilter', 'All Configurations', configs);
+
+      populateSelectKeepValue('advPcFilter', 'All PCs', pcs);
+      populateSelectKeepValue('advSuiteFilter', 'All Test Types', suites);
+      populateSelectKeepValue('advQuickDate', 'Any Date', dates);
+    }
+
+    function setRankGroup(group, btn) {
+      activeRankGroup = group;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadRuns();
+    }
+
+    function debouncedLoadRuns() {
+      clearTimeout(lbDebounceTimer);
+      lbDebounceTimer = setTimeout(loadRuns, 180);
+    }
+
+    function debouncedLoadInsights() {
+      clearTimeout(advDebounceTimer);
+      advDebounceTimer = setTimeout(loadInsights, 180);
+    }
+
+    function clearLeaderboardFilters() {
+      document.getElementById('lbSearchInput').value = '';
+      document.getElementById('lbPcFilter').value = '';
+      document.getElementById('lbSuiteFilter').value = '';
+      document.getElementById('lbConfigFilter').value = '';
+      document.getElementById('lbDateFrom').value = '';
+      document.getElementById('lbDateTo').value = '';
+      loadRuns();
+    }
+
+    function applyQuickAdviceDate() {
+      const val = document.getElementById('advQuickDate').value;
+      document.getElementById('advDateFrom').value = val;
+      document.getElementById('advDateTo').value = val;
+      loadInsights();
+    }
+
+    function onAdviceDateRangeInput() {
+      const from = document.getElementById('advDateFrom').value;
+      const to = document.getElementById('advDateTo').value;
+      const quick = document.getElementById('advQuickDate');
+      if (quick) quick.value = (from && from === to && [...quick.options].some(o => o.value === from)) ? from : '';
+      loadInsights();
+    }
+
+    function clearAdviceFilters() {
+      document.getElementById('advSearchInput').value = '';
+      document.getElementById('advPcFilter').value = '';
+      document.getElementById('advSuiteFilter').value = '';
+      document.getElementById('advQuickDate').value = '';
+      document.getElementById('advDateFrom').value = '';
+      document.getElementById('advDateTo').value = '';
+      loadInsights();
+    }
+
+    function openAdviceForRun(pcName, dateLocal) {
+      document.getElementById('advPcFilter').value = pcName || '';
+      document.getElementById('advQuickDate').value = dateLocal || '';
+      document.getElementById('advDateFrom').value = dateLocal || '';
+      document.getElementById('advDateTo').value = dateLocal || '';
+      document.getElementById('advSearchInput').value = '';
+      switchTab('insights', document.querySelectorAll('.tab-btn')[4]);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (id === 'bladerunner') loadBladeRunner();
+      if (id === 'leaderboard') loadRuns();
+      if (id === 'compare') runCompare();
+      if (id === 'insights') loadInsights();
+    }
+
+    let bladeRankData = null;
+    let activeBladeCat = 'overall';
+
+    async function loadLocalModels(targetUrl, targetName) {
+      const sel = document.getElementById('modelSwitchSelect');
+      const st = document.getElementById('modelSwitchStatus');
+      const lbl = document.getElementById('modelSwitchLabel');
+      if (!sel) return;
+      const curUrl = (targetUrl || document.getElementById('llmUrlInput')?.value || '').trim();
+      const curName = targetName || selectedTargetName || 'Selected PC';
+      if (lbl) lbl.textContent = `Models on ${curName}:`;
+      sel.innerHTML = `<option value="">Loading models on ${esc(curName)}...</option>`;
+      if (st) st.textContent = '';
+      try {
+        const qs = curUrl ? `?target_url=${encodeURIComponent(curUrl)}` : '';
+        const res = await fetch('/api/models' + qs);
+        const d = await res.json();
+        const profiles = d.profiles || [];
+        if (!d.online || !profiles.length) {
+          sel.innerHTML = `<option value="">Using active model on ${esc(curName)} (switch in Ollama / LM Studio / llama.cpp)</option>`;
+          if (st) st.textContent = '';
+          return;
+        }
+        sel.innerHTML = profiles.map(p => {
+          const sz = p.size_gb ? ` (${p.size_gb} GB)` : '';
+          const act = p.active ? ' ★ ACTIVE' : '';
+          return `<option value="${esc(p.id)}" ${p.active ? 'selected' : ''}>${esc(p.label)}${sz}${act}</option>`;
+        }).join('');
+        if (st) st.textContent = `${profiles.length} models ready on ${curName}`;
+      } catch (err) {
+        sel.innerHTML = `<option value="">Could not load models on ${esc(curName)}</option>`;
+      }
+    }
+
+    async function switchLocalModel() {
+      const sel = document.getElementById('modelSwitchSelect');
+      const btn = document.getElementById('switchModelBtn');
+      const st = document.getElementById('modelSwitchStatus');
+      const profile = sel?.value;
+      const curUrl = (document.getElementById('llmUrlInput')?.value || '').trim();
+      if (!profile) return;
+      btn.disabled = true;
+      btn.textContent = 'Switching...';
+      if (st) st.textContent = `Switching model on ${selectedTargetName || 'target'} (5–30s)...`;
+      try {
+        const res = await fetch('/api/models/switch', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ profile, target_url: curUrl }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Switch failed');
+        if (st) st.textContent = `Switched ${selectedTargetName || ''} to ${d.model || profile}!`;
+        await loadLocalModels(curUrl, selectedTargetName);
+        await loadHardware();
+      } catch (err) {
+        if (st) st.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Switch Model';
+      }
+    }
+
+    function runBladeRunnerNow() {
+      document.getElementById('suiteSelect').value = 'blade_runner';
+      const brThink = document.getElementById('brThinkSelect');
+      if (brThink) document.getElementById('thinkModeSelect').value = brThink.value;
+      switchTab('bench', document.querySelectorAll('.tab-btn')[0]);
+      runLiveBenchmark();
+    }
+
+    async function loadBladeRunner(selectRunId) {
+      try {
+        const res = await fetch('/api/blade-runner/rankings');
+        bladeRankData = await res.json();
+        const badge = document.getElementById('brSummaryBadge');
+        if (badge) badge.textContent = `${bladeRankData.total_runs} Blade Runner run${bladeRankData.total_runs === 1 ? '' : 's'}`;
+
+        const sel = document.getElementById('brRunSelect');
+        const runs = bladeRankData.overall || [];
+        if (sel) {
+          const prev = selectRunId || sel.value;
+          if (!runs.length) {
+            sel.innerHTML = '<option value="">No Blade Runner runs yet — click Run The Blade Runner!</option>';
+          } else {
+            sel.innerHTML = runs.map(r =>
+              `<option value="${esc(r.id)}">#${r.overall_rank} · ${r.overall_score_10}/10 (${r.tier?.code || ''}) · ${esc(r.model)} · ${esc(r.thinking_label)} · ${r.total_time_s}s</option>`
+            ).join('');
+            if (prev && runs.some(r => r.id === prev)) sel.value = prev;
+          }
+        }
+        renderSelectedBladeRun();
+        renderBladeCategoryBoard();
+      } catch (err) {
+        document.getElementById('brScorecardArea').innerHTML = `<div class="empty-state">Error loading Blade Runner rankings: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function renderSelectedBladeRun() {
+      const box = document.getElementById('brScorecardArea');
+      if (!box) return;
+      const runs = (bladeRankData && bladeRankData.overall) || [];
+      if (!runs.length) {
+        box.innerHTML = `<div class="empty-state">No <strong>Blade Runner</strong> runs recorded yet. Switch to any model above and click <strong>⚡ Run The Blade Runner</strong> to score it across all 11 capability tests!</div>`;
+        return;
+      }
+      const selId = document.getElementById('brRunSelect')?.value;
+      const r = runs.find(x => x.id === selId) || runs[0];
+      const totalN = runs.length;
+      const cats = bladeRankData.categories_meta || [];
+      const catCards = cats.map(cm => {
+        const c = (r.categories || {})[cm.id] || {};
+        const rk = (r.category_ranks || {})[cm.id] || '—';
+        return `
+          <div class="cat-card">
+            <div class="c-top">
+              <strong style="font-size:12px;color:#cbd8ec;">${esc(cm.short)}</strong>
+              <span class="pill ${rk === 1 ? 'ok' : ''}" style="padding:1px 7px;font-size:10.5px;">Rank #${rk}/${totalN}</span>
+            </div>
+            <div class="c-score">${c.score_10 ?? '—'}<span style="font-size:12px;color:var(--muted);">/10</span></div>
+            <div class="c-meta">${c.passed ?? 0}/${c.total ?? 0} pass · ${c.time_s ?? 0}s · ${c.avg_tps ?? 0} t/s</div>
+          </div>`;
+      }).join('');
+
+      const testRows = (r.tests || []).map(t => `
+        <tr>
+          <td style="width:28px;color:var(--muted);">${t.index}</td>
+          <td>
+            <div style="font-weight:700;">${esc(t.name)}</div>
+            <div class="sub-line">${esc(t.category_label)} · <span style="color:#a5b4fc;">${esc(t.difficulty)}</span></div>
+          </td>
+          <td style="white-space:nowrap;">
+            <span class="pill ${verdictClass(t.verdict)}">${esc(t.verdict)} (${t.score}/10)</span>
+          </td>
+          <td style="white-space:nowrap;font-family:ui-monospace,monospace;">
+            <div><strong>${t.wall_s}s</strong></div>
+            <div class="sub-line">${t.tg_tps} t/s</div>
+          </td>
+          <td style="font-size:12px;color:#cbd8ec;">${esc(t.notes)}</td>
+        </tr>`).join('');
+
+      const tier = r.tier || {};
+      box.innerHTML = `
+        <div class="card">
+          <h2>
+            <span>${esc(r.model)} <span class="pill" style="border-color:${esc(tier.color || '#38bdf8')};color:${esc(tier.color || '#38bdf8')};">Tier ${esc(tier.code || '?')} · ${esc(tier.name || '')}</span></span>
+            <span class="meta-badges" style="margin:0;">
+              <span class="pill ok">Overall Rank #${r.overall_rank}/${totalN}</span>
+              <span class="pill suite-blade_runner">Think: ${esc(r.thinking_label)}</span>
+              <span class="pill ts">${esc(r.timestamp_local || '')}</span>
+            </span>
+          </h2>
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div class="kpi"><div class="k-label">Blade Runner Score</div><div class="k-val">${r.overall_score_10}/10</div><div class="k-sub">${r.overall_score_100} / 100 pts</div></div>
+            <div class="kpi"><div class="k-label">Tests Passed</div><div class="k-val">${r.tests_passed}/${r.tests_total}</div><div class="k-sub">Score ≥ 7.0/10</div></div>
+            <div class="kpi"><div class="k-label">Total Time</div><div class="k-val">${r.total_time_s}s</div><div class="k-sub">Speed Rank #${r.speed_rank || '—'}/${totalN}</div></div>
+            <div class="kpi"><div class="k-label">Avg Gen Speed</div><div class="k-val">${r.tg_tps}</div><div class="k-sub">tok/s · ${esc(r.pc_name)}</div></div>
+          </div>
+          <div class="cat-grid">${catCards}</div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>#</th><th>Test &amp; Category</th><th>Score &amp; Verdict</th><th>Time / Speed</th><th>Grading Notes</th></tr></thead>
+              <tbody>${testRows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function setBladeCatBoard(catKey, btn) {
+      activeBladeCat = catKey;
+      document.querySelectorAll('#brCatSegBar .seg-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderBladeCategoryBoard();
+    }
+
+    function renderBladeCategoryBoard() {
+      const box = document.getElementById('brCategoryBoard');
+      if (!box || !bladeRankData) return;
+      if (!bladeRankData.total_runs) {
+        box.innerHTML = '<div class="empty-state">Run The Blade Runner on one or more models to populate category rankings.</div>';
+        return;
+      }
+      if (activeBladeCat === 'overall') {
+        const rows = (bladeRankData.overall || []).map(r => {
+          const rCls = r.overall_rank <= 3 ? ` rank-${r.overall_rank}` : '';
+          const cats = r.categories || {};
+          const rk = r.category_ranks || {};
+          return `
+            <tr onclick="document.getElementById('brRunSelect').value='${esc(r.id)}';renderSelectedBladeRun();" style="cursor:pointer;">
+              <td><span class="rank-badge${rCls}">${r.overall_rank}</span></td>
+              <td><strong>${esc(r.model)}</strong><div class="sub-line">${esc(r.pc_name)} · Think: ${esc(r.thinking_label)} · ${esc(r.timestamp_local || '')}</div></td>
+              <td style="font-weight:800;color:var(--accent);font-size:14px;">${r.overall_score_10}/10<div class="sub-line">Tier ${esc(r.tier?.code || '')}</div></td>
+              <td>${cats.reasoning?.score_10 ?? '—'} <span class="sub-line">(#${rk.reasoning || '-'})</span></td>
+              <td>${cats.constraints?.score_10 ?? '—'} <span class="sub-line">(#${rk.constraints || '-'})</span></td>
+              <td>${cats.coding?.score_10 ?? '—'} <span class="sub-line">(#${rk.coding || '-'})</span></td>
+              <td>${cats.systems?.score_10 ?? '—'} <span class="sub-line">(#${rk.systems || '-'})</span></td>
+              <td>${cats.honesty?.score_10 ?? '—'} <span class="sub-line">(#${rk.honesty || '-'})</span></td>
+              <td style="white-space:nowrap;"><strong>${r.total_time_s}s</strong><div class="sub-line">${r.tg_tps} t/s</div></td>
+            </tr>`;
+        }).join('');
+        box.innerHTML = `<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Model &amp; Mode</th><th>Overall</th><th>Reasoning</th><th>Constraints</th><th>Coding</th><th>Systems</th><th>Honesty</th><th>Total Time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        return;
+      }
+      if (activeBladeCat === 'fastest') {
+        const rows = (bladeRankData.fastest || []).map(r => {
+          const rCls = r.rank <= 3 ? ` rank-${r.rank}` : '';
+          return `
+            <tr onclick="document.getElementById('brRunSelect').value='${esc(r.id)}';renderSelectedBladeRun();" style="cursor:pointer;">
+              <td><span class="rank-badge${rCls}">${r.rank}</span></td>
+              <td><strong>${esc(r.model)}</strong><div class="sub-line">${esc(r.pc_name)} · Think: ${esc(r.thinking_label)}</div></td>
+              <td style="font-weight:800;color:#4ade80;">${r.total_time_s}s</td>
+              <td>${r.tg_tps} tok/s</td>
+              <td>${r.overall_score_10}/10 (Overall #${r.overall_rank})</td>
+            </tr>`;
+        }).join('');
+        box.innerHTML = `<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Model &amp; Mode</th><th>Total Time</th><th>Avg Speed</th><th>Capability Score</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        return;
+      }
+      const board = (bladeRankData.category_boards || {})[activeBladeCat] || [];
+      const rows = board.map(r => {
+        const rCls = r.rank <= 3 ? ` rank-${r.rank}` : '';
+        return `
+          <tr onclick="document.getElementById('brRunSelect').value='${esc(r.id)}';renderSelectedBladeRun();" style="cursor:pointer;">
+            <td><span class="rank-badge${rCls}">${r.rank}</span></td>
+            <td><strong>${esc(r.model)}</strong><div class="sub-line">${esc(r.pc_name)} · Think: ${esc(r.thinking_label)} · ${esc(r.timestamp_local || '')}</div></td>
+            <td style="font-weight:800;color:var(--accent);font-size:14px;">${r.score_10}/10</td>
+            <td><span class="pill ${verdictClass(r.verdict)}">${esc(r.verdict)}</span> (${r.passed}/${r.total})</td>
+            <td><strong>${r.time_s}s</strong> · ${r.avg_tps} t/s</td>
+            <td>${r.overall_score_10}/10 (#${r.overall_rank})</td>
+          </tr>`;
+      }).join('');
+      box.innerHTML = `<div style="overflow-x:auto;"><table><thead><tr><th>#</th><th>Model &amp; Mode</th><th>Category Score</th><th>Verdict</th><th>Cat Time / Speed</th><th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    async function loadHardware() {
+      try {
+        const res = await fetch('/api/hardware');
+        const data = await res.json();
+        const hw = data.hardware || {};
+        const gpu = hw.gpu || {};
+        const pills = [];
+        if (gpu.available) {
+          const gpuList = Array.isArray(gpu.gpus) && gpu.gpus.length > 1 ? gpu.gpus : null;
+          if (gpuList) {
+            for (const g of gpuList) {
+              const tCls = g.temp_c >= 80 ? 'crit' : (g.temp_c >= 72 ? 'warn' : 'ok');
+              pills.push(`<span class="pill cuda">${esc(g.short_name || g.name)}</span>`);
+              pills.push(`<span class="pill ${tCls}">${g.temp_c}°C · ${g.vram_used_mib}/${g.vram_total_mib} MiB · ${g.power_w}W</span>`);
+            }
+            pills.push(`<span class="pill">Total VRAM ${gpu.vram_used_mib}/${gpu.vram_total_mib} MiB · ${gpu.power_w}W</span>`);
+          } else {
+            const tCls = gpu.temp_c >= 80 ? 'crit' : (gpu.temp_c >= 72 ? 'warn' : 'ok');
+            pills.push(`<span class="pill cuda">${esc(gpu.name)}</span>`);
+            pills.push(`<span class="pill">VRAM ${gpu.vram_used_mib}/${gpu.vram_total_mib} MiB</span>`);
+            pills.push(`<span class="pill ${tCls}">${gpu.temp_c}°C · ${gpu.power_w}W</span>`);
+            pills.push(`<span class="pill">PCIe Gen${gpu.pcie_gen} x${gpu.pcie_width}</span>`);
+          }
+        } else {
+          pills.push(`<span class="pill warn">CPU Mode (${esc(hw.cpu_model || 'Host')})</span>`);
+        }
+        pills.push(`<span class="pill">RAM ${hw.ram_used_gb}/${hw.ram_total_gb} GiB (${hw.ram_avail_gb} free)</span>`);
+        pills.push(`<span class="pill ${hw.swap_used_mb > 256 ? 'warn' : 'ok'}">Swap ${hw.swap_used_mb} MiB</span>`);
+        document.getElementById('hwRibbon').innerHTML = pills.join('');
+
+        const targets = data.targets || [];
+        const curUrl = document.getElementById('llmUrlInput').value.trim();
+        document.getElementById('targetCards').innerHTML = targets.map(t => {
+          const sel = t.llm_url === curUrl ? ' selected' : '';
+          return `
+            <div class="target-card${sel}" onclick="selectTarget('${esc(t.name)}','${esc(t.llm_url)}')">
+              <div style="font-weight:700;font-size:13px;">
+                <span class="dot ${t.online ? 'on' : 'off'}"></span>${esc(t.name)}
+              </div>
+              <div class="muted" style="margin-top:3px;">${t.online ? esc(t.model) : 'Offline / Firewalled'}</div>
+              <div class="muted" style="font-size:11px;margin-top:2px;">${esc(t.llm_url)}${t.n_ctx ? ' · ctx ' + t.n_ctx : ''}</div>
+            </div>`;
+        }).join('');
+      } catch (err) {
+        document.getElementById('hwRibbon').innerHTML = `<span class="pill crit">Telemetry error: ${esc(err.message)}</span>`;
+      }
+    }
+
+    function selectTarget(name, url) {
+      selectedTargetName = name;
+      document.getElementById('llmUrlInput').value = url;
+      document.querySelectorAll('#targetCards .target-card').forEach(el => {
+        el.classList.toggle('selected', el.getAttribute('onclick')?.includes(url));
+      });
+      loadLocalModels(url, name);
+    }
+
+    function renderRunDetails(run) {
+      if (!run) return;
+      const tsDisplay = fmtTimestamp(run.created_at, run.timestamp_local);
+      const tipsHtml = (run.insights || []).map(t => `
+        <div class="tip ${esc(t.level || 'info')}">
+          <div class="tip-title">${esc(t.title)}</div>
+          <div class="tip-detail">${esc(t.detail)}</div>
+        </div>`).join('');
+      document.getElementById('latestResult').innerHTML = `
+        <div style="font-weight:800;font-size:14px;margin-bottom:6px;">${esc(run.label)}</div>
+        <div class="meta-badges" style="margin-bottom:10px;">
+          <span class="pill pc">PC: ${esc(run.pc_name || run.node_name)}</span>
+          <span class="pill ts" title="${esc(run.created_at || '')}">${esc(tsDisplay)}</span>
+          <span class="pill ${suiteClass(run.suite)}">${esc((run.suite || 'standard').toUpperCase())}</span>
+          <span class="pill">${esc(run.configuration || run.backend)}</span>
+        </div>
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="kpi"><div class="k-label">Overall Score</div><div class="k-val">${run.score}</div><div class="k-sub">${esc(run.backend)}</div></div>
+          <div class="kpi"><div class="k-label">Token Gen (TG)</div><div class="k-val">${run.tg_tps}</div><div class="k-sub">tok/s</div></div>
+          <div class="kpi"><div class="k-label">Prompt Eval (PP)</div><div class="k-val">${run.pp_tps}</div><div class="k-sub">tok/s</div></div>
+          <div class="kpi"><div class="k-label">TTFT / Power</div><div class="k-val">${Math.round(run.ttft_ms)} ms</div><div class="k-sub">${run.gpu_power_w ? run.gpu_power_w + ' W · ' + (run.tps_per_watt || '-') + ' t/s/W' : 'Remote/CPU'}</div></div>
+        </div>
+        ${tipsHtml}`;
+    }
+
+    async function runLiveBenchmark() {
+      const btn = document.getElementById('runBenchBtn');
+      const log = document.getElementById('benchLog');
+      const state = document.getElementById('benchState');
+      btn.disabled = true;
+      state.textContent = 'Running...';
+      log.textContent = '';
+
+      const payload = {
+        target_name: selectedTargetName,
+        llm_url: document.getElementById('llmUrlInput').value.trim(),
+        suite: document.getElementById('suiteSelect').value,
+        thinking_mode: document.getElementById('thinkModeSelect')?.value || 'off',
+        label: document.getElementById('runLabelInput').value.trim(),
+        config_note: document.getElementById('configNoteInput').value.trim(),
+      };
+
+      try {
+        const res = await fetch('/api/runs/benchmark', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const blocks = buf.split('\n\n');
+          buf = blocks.pop() || '';
+          for (const b of blocks) {
+            const line = b.trim();
+            if (!line.startsWith('data:')) continue;
+            const evt = JSON.parse(line.slice(5).trim());
+            if (evt.type === 'status') {
+              log.textContent += `[${new Date().toLocaleTimeString()}] ${evt.message}\n`;
+              log.scrollTop = log.scrollHeight;
+            } else if (evt.type === 'error') {
+              log.textContent += `ERROR: ${evt.error}\n`;
+              state.textContent = 'Failed';
+            } else if (evt.type === 'done') {
+              log.textContent += `DONE! Saved run ${evt.run.id} (Score ${evt.run.score})\n`;
+              state.textContent = 'Completed';
+              renderRunDetails(evt.run);
+              compareIdB = evt.run.id;
+              await loadRuns();
+              await loadHardware();
+              if (evt.run.suite === 'blade_runner') {
+                await loadBladeRunner(evt.run.id);
+                switchTab('bladerunner', document.querySelectorAll('.tab-btn')[1]);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        log.textContent += `ERROR: ${err.message}\n`;
+        state.textContent = 'Failed';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runHardwareProbe() {
+      const btn = document.getElementById('runHwBtn');
+      const log = document.getElementById('benchLog');
+      btn.disabled = true;
+      log.textContent = 'Running 512 MiB RAM bandwidth + live GPU clock/power/PCIe probe...\n';
+      try {
+        const res = await fetch('/api/runs/hw-probe', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+        const d = await res.json();
+        const gpu = d.hardware.gpu || {};
+        log.textContent += `RAM Bandwidth: ${d.ram_bandwidth.est_rw_gib_s} GiB/s R/W (${d.ram_bandwidth.copy_gib_s} GiB/s copy)\n`;
+        if (gpu.available) {
+          const gpuList = Array.isArray(gpu.gpus) && gpu.gpus.length > 1 ? gpu.gpus : [gpu];
+          for (const g of gpuList) {
+            log.textContent += `GPU${g.index ?? 0}: ${g.name} · ${g.clock_gpu_mhz} MHz core · ${g.clock_mem_mhz} MHz mem · ${g.temp_c}°C · ${g.vram_used_mib}/${g.vram_total_mib} MiB · ${g.power_w}/${g.power_limit_w}W · PCIe Gen${g.pcie_gen} x${g.pcie_width}\n`;
+          }
+          if (gpuList.length > 1) {
+            log.textContent += `Total GPU: ${gpu.vram_used_mib}/${gpu.vram_total_mib} MiB VRAM · ${gpu.power_w}/${gpu.power_limit_w}W\n`;
+          }
+        }
+        const probeMeta = `
+          <div class="meta-badges" style="margin-bottom:10px;">
+            <span class="pill pc">PC: ${esc(d.pc_name || d.hardware?.hostname || 'Local PC')}</span>
+            <span class="pill ts">${esc(fmtTimestamp(d.created_at, d.timestamp_local))}</span>
+            <span class="pill">Hardware Probe</span>
+          </div>`;
+        document.getElementById('latestResult').innerHTML = probeMeta + (d.tips || []).map(t => `
+          <div class="tip ${esc(t.level)}"><div class="tip-title">${esc(t.title)}</div><div class="tip-detail">${esc(t.detail)}</div></div>
+        `).join('');
+        await loadHardware();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderLeaderboardRow(r) {
+      const rankNum = r.section_rank || r.rank;
+      const rCls = rankNum <= 3 ? ` rank-${rankNum}` : '';
+      const bCls = String(r.backend || '').toLowerCase().includes('cuda') ? ' cuda' : '';
+      const tsDisplay = fmtTimestamp(r.created_at, r.timestamp_local);
+      return `
+        <tr>
+          <td style="width:36px;"><span class="rank-badge${rCls}">${rankNum}</span></td>
+          <td>
+            <div style="font-weight:700;line-height:1.25;">${esc(r.label)}</div>
+            <div class="sub-line">
+              <strong style="color:#7dd3fc;">${esc(r.pc_name || r.node_name)}</strong>
+              · ${esc(r.configuration || r.backend)}
+              ${r.n_ctx ? ' · ctx ' + r.n_ctx : ''}
+            </div>
+            <div class="sub-line">${esc(r.model)} <span class="pill${bCls}" style="padding:1px 6px;font-size:10px;margin-left:4px;">${esc(r.backend)}</span></div>
+          </td>
+          <td style="white-space:nowrap;">
+            <span class="pill ${suiteClass(r.suite)}" style="padding:2px 7px;font-size:10.5px;">${esc((r.suite || 'standard').toUpperCase())}</span>
+            <div class="sub-line" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;" title="${esc(r.created_at || '')}">${esc(tsDisplay)}</div>
+          </td>
+          <td style="font-weight:800;color:var(--accent);font-size:14px;white-space:nowrap;">${r.score}</td>
+          <td style="white-space:nowrap;">
+            <div style="font-weight:700;">TG ${r.tg_tps}</div>
+            <div class="sub-line">PP ${r.pp_tps} t/s</div>
+          </td>
+          <td style="white-space:nowrap;">
+            <div>${Math.round(r.ttft_ms)} ms</div>
+            <div class="sub-line">${r.gpu_temp_c != null ? r.gpu_temp_c + '°C · ' : ''}${r.gpu_power_w != null ? r.gpu_power_w + 'W' : '—'}</div>
+          </td>
+          <td>
+            <div class="row" style="gap:3px;">
+              <button class="btn secondary mini" onclick="inspectRun('${esc(r.id)}')">View</button>
+              <button class="btn secondary mini" onclick="openAdviceForRun('${esc(r.pc_name || '')}','${esc(r.date_local || '')}')">Advice</button>
+              <button class="btn secondary mini" onclick="pickCompare('a','${esc(r.id)}')">A</button>
+              <button class="btn secondary mini" onclick="pickCompare('b','${esc(r.id)}')">B</button>
+              <button class="btn danger" onclick="deleteRun('${esc(r.id)}')">×</button>
+            </div>
+          </td>
+        </tr>`;
+    }
+
+    async function loadAllRunsForCompare() {
+      const res = await fetch('/api/runs?sort=score');
+      const data = await res.json();
+      allUnfilteredRuns = data.runs || [];
+      const opts = allUnfilteredRuns.map(r => {
+        const ts = fmtTimestamp(r.created_at, r.timestamp_local).slice(0, 16);
+        return `<option value="${esc(r.id)}">#${r.rank} (${r.score}) ${esc(r.pc_name)} · ${esc((r.suite || '').toUpperCase())} · ${esc(r.model)} · ${esc(ts)}</option>`;
+      }).join('');
+      const selA = document.getElementById('compareSelectA');
+      const selB = document.getElementById('compareSelectB');
+      if (selA && selB && allUnfilteredRuns.length) {
+        selA.innerHTML = opts;
+        selB.innerHTML = opts;
+        if (allUnfilteredRuns.some(r => r.id === compareIdA)) selA.value = compareIdA;
+        else selA.value = allUnfilteredRuns[Math.min(1, allUnfilteredRuns.length - 1)].id;
+        if (allUnfilteredRuns.some(r => r.id === compareIdB)) selB.value = compareIdB;
+        else selB.value = allUnfilteredRuns[0].id;
+      }
+    }
+
+    async function loadRuns() {
+      const sort = document.getElementById('sortSelect')?.value || 'score';
+      const params = new URLSearchParams({
+        sort,
+        group_by: activeRankGroup,
+      });
+      const q = document.getElementById('lbSearchInput')?.value.trim();
+      const pc = document.getElementById('lbPcFilter')?.value.trim();
+      const suite = document.getElementById('lbSuiteFilter')?.value.trim();
+      const config = document.getElementById('lbConfigFilter')?.value.trim();
+      const from = document.getElementById('lbDateFrom')?.value.trim();
+      const to = document.getElementById('lbDateTo')?.value.trim();
+      if (q) params.set('q', q);
+      if (pc) params.set('pc', pc);
+      if (suite) params.set('suite', suite);
+      if (config) params.set('config', config);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+
+      const res = await fetch('/api/runs?' + params.toString());
+      const data = await res.json();
+      allRuns = data.runs || [];
+      const sections = data.sections || [];
+      updateFilterDropdowns(data.filters);
+
+      const summary = document.getElementById('lbSummaryBadge');
+      if (summary) {
+        summary.textContent = `${sections.length} rank section${sections.length === 1 ? '' : 's'} · ${allRuns.length} run${allRuns.length === 1 ? '' : 's'}`;
+      }
+
+      const container = document.getElementById('leaderboardSections');
+      if (!sections.length) {
+        container.innerHTML = `<div class="empty-state">No benchmark runs match your current filters. Click <strong>Clear</strong> to reset filters.</div>`;
+      } else {
+        container.innerHTML = sections.map(sec => `
+          <div class="rank-section">
+            <div class="rank-section-head">
+              <div class="rank-head-line">
+                <span class="rank-section-title">${esc(sec.title)}</span>
+                <span class="pill">${sec.count} run${sec.count === 1 ? '' : 's'}</span>
+              </div>
+              <div class="rank-head-line">
+                <span class="pill ok">Top Score ${sec.top_score}</span>
+                <span class="pill">Best TG ${sec.best_tg_tps} t/s</span>
+              </div>
+              <div class="rank-head-line">
+                <span class="pill">Best PP ${sec.best_pp_tps} t/s</span>
+                <span class="rank-section-sub">Latest: ${esc(fmtTimestamp(sec.latest_created_at, sec.latest_timestamp_local))}</span>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="lb-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Run · PC · Configuration · Model</th>
+                    <th>Test &amp; Date</th>
+                    <th>Score</th>
+                    <th>TG / PP</th>
+                    <th>TTFT / GPU</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(sec.runs || []).map(renderLeaderboardRow).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      await loadAllRunsForCompare();
+    }
+
+    function inspectRun(id) {
+      const r = allRuns.find(x => x.id === id) || allUnfilteredRuns.find(x => x.id === id);
+      if (!r) return;
+      if (r.suite === 'blade_runner') {
+        loadBladeRunner(r.id);
+        switchTab('bladerunner', document.querySelectorAll('.tab-btn')[1]);
+        return;
+      }
+      renderRunDetails(r);
+      switchTab('bench', document.querySelectorAll('.tab-btn')[0]);
+    }
+
+    function pickCompare(slot, id) {
+      if (slot === 'a') compareIdA = id;
+      else compareIdB = id;
+      switchTab('compare', document.querySelectorAll('.tab-btn')[3]);
+    }
+
+    async function deleteRun(id) {
+      if (!confirm('Delete this benchmark run from the leaderboard?')) return;
+      await fetch('/api/runs/' + encodeURIComponent(id), { method: 'DELETE' });
+      await loadRuns();
+      await loadInsights();
+    }
+
+    async function runCompare() {
+      const a = document.getElementById('compareSelectA')?.value;
+      const b = document.getElementById('compareSelectB')?.value;
+      if (!a || !b) return;
+      compareIdA = a;
+      compareIdB = b;
+      const res = await fetch(`/api/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+      const d = await res.json();
+      if (!res.ok) return;
+
+      const ra = d.run_a, rb = d.run_b, m = d.metrics;
+      const bars = [
+        { name: 'Overall Composite Score', key: 'score', unit: 'pts', higher: true },
+        { name: 'Token Generation Speed (TG)', key: 'tg_tps', unit: 'tok/s', higher: true },
+        { name: 'Prompt Processing Speed (PP)', key: 'pp_tps', unit: 'tok/s', higher: true },
+        { name: 'Power Efficiency', key: 'tps_per_watt', unit: 'tok/s/W', higher: true },
+        { name: 'Time To First Token (lower is faster)', key: 'ttft_ms', unit: 'ms', higher: false },
+      ];
+
+      const barsHtml = bars.map(item => {
+        const entry = m[item.key] || {};
+        const va = entry.a ?? 0, vb = entry.b ?? 0;
+        const maxV = Math.max(va, vb, 0.001);
+        const pctStr = entry.pct != null
+          ? `<span class="${(item.higher ? entry.pct >= 0 : entry.pct <= 0) ? 'delta-pos' : 'delta-neg'}">${entry.pct >= 0 ? '+' : ''}${entry.pct}%${entry.ratio ? ' (' + entry.ratio + 'x)' : ''}</span>`
+          : '<span class="muted">N/A</span>';
+        return `
+          <div class="bar-wrap">
+            <div class="bar-head">
+              <strong>${item.name}</strong>
+              <span>A: ${entry.a ?? '—'} ${item.unit} &nbsp;vs&nbsp; B: <strong>${entry.b ?? '—'} ${item.unit}</strong> &nbsp;·&nbsp; ${pctStr}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill-a" style="width:${Math.min(100, (va/maxV)*100)}%"></div></div>
+            <div class="bar-track"><div class="bar-fill-b" style="width:${Math.min(100, (vb/maxV)*100)}%"></div></div>
+          </div>`;
+      }).join('');
+
+      let bladeBarsHtml = '';
+      if (d.blade_diff && d.blade_diff.categories) {
+        const catEntries = Object.values(d.blade_diff.categories);
+        bladeBarsHtml = `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><strong style="color:#d8b4fe;">⚡ Blade Runner Category Comparison (/10)</strong>` +
+          catEntries.map(c => {
+            const va = c.score?.a ?? 0, vb = c.score?.b ?? 0;
+            const diff = Math.round((vb - va) * 100) / 100;
+            const dCls = diff >= 0 ? 'delta-pos' : 'delta-neg';
+            return `
+              <div class="bar-wrap">
+                <div class="bar-head">
+                  <strong>${esc(c.label)}</strong>
+                  <span>A: ${va}/10 (${c.time_s?.a ?? '—'}s) vs B: <strong>${vb}/10 (${c.time_s?.b ?? '—'}s)</strong> · <span class="${dCls}">${diff >= 0 ? '+' : ''}${diff}</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill-a" style="width:${Math.min(100, va * 10)}%"></div></div>
+                <div class="bar-track"><div class="bar-fill-b" style="width:${Math.min(100, vb * 10)}%"></div></div>
+              </div>`;
+          }).join('') + `</div>`;
+      }
+
+      document.getElementById('compareOutput').innerHTML = `
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <h2><span>Visual Head-to-Head Bars</span><span class="muted">Gray = Run A · Cyan/Green = Run B</span></h2>
+            ${barsHtml}
+            ${bladeBarsHtml}
+          </div>
+          <div class="card">
+            <h2><span>Verdict &amp; Hardware Diff</span></h2>
+            ${(d.verdict || []).map(v => `<div class="tip good"><div class="tip-detail">${esc(v)}</div></div>`).join('')}
+            <table>
+              <tr><th>Spec</th><th>Run A</th><th>Run B</th></tr>
+              <tr><td>PC</td><td>${esc(ra.pc_name || ra.node_name)}</td><td>${esc(rb.pc_name || rb.node_name)}</td></tr>
+              <tr><td>Date &amp; Time</td><td>${esc(fmtTimestamp(ra.created_at, ra.timestamp_local))}</td><td>${esc(fmtTimestamp(rb.created_at, rb.timestamp_local))}</td></tr>
+              <tr><td>Test Type</td><td>${esc(ra.suite_label || ra.suite)}</td><td>${esc(rb.suite_label || rb.suite)}</td></tr>
+              <tr><td>Configuration</td><td>${esc(ra.configuration || ra.backend)}</td><td>${esc(rb.configuration || rb.backend)}</td></tr>
+              <tr><td>Model</td><td>${esc(ra.model)}</td><td>${esc(rb.model)}</td></tr>
+              <tr><td>Backend</td><td>${esc(ra.backend)}</td><td>${esc(rb.backend)}</td></tr>
+              <tr><td>GPU</td><td>${esc(ra.gpu_name || '—')}</td><td>${esc(rb.gpu_name || '—')}</td></tr>
+              <tr><td>Context</td><td>${ra.n_ctx || '—'}</td><td>${rb.n_ctx || '—'}</td></tr>
+              <tr><td>VRAM</td><td>${ra.vram_used_mib ? ra.vram_used_mib + '/' + ra.vram_total_mib + ' MiB' : '—'}</td><td>${rb.vram_used_mib ? rb.vram_used_mib + '/' + rb.vram_total_mib + ' MiB' : '—'}</td></tr>
+              <tr><td>Temp / Power</td><td>${ra.gpu_temp_c ?? '—'}°C / ${ra.gpu_power_w ?? '—'}W</td><td>${rb.gpu_temp_c ?? '—'}°C / ${rb.gpu_power_w ?? '—'}W</td></tr>
+              <tr><td>RAM / Swap</td><td>${ra.ram_total_gb ?? '—'} GiB / ${ra.swap_used_mb ?? '—'} MiB swap</td><td>${rb.ram_total_gb ?? '—'} GiB / ${rb.swap_used_mb ?? '—'} MiB swap</td></tr>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    async function loadInsights() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('advSearchInput')?.value.trim();
+      const pc = document.getElementById('advPcFilter')?.value.trim();
+      const suite = document.getElementById('advSuiteFilter')?.value.trim();
+      const from = document.getElementById('advDateFrom')?.value.trim();
+      const to = document.getElementById('advDateTo')?.value.trim();
+      if (q) params.set('q', q);
+      if (pc) params.set('pc', pc);
+      if (suite) params.set('suite', suite);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+
+      const res = await fetch('/api/insights?' + params.toString());
+      const d = await res.json();
+      updateFilterDropdowns(d.filters);
+
+      const hw = d.hardware || {};
+      const gpu = hw.gpu || {};
+      const localPc = d.local_pc_name || hw.hostname || 'Local PC';
+      const analyzedTs = fmtTimestamp(d.analyzed_at, d.analyzed_at_local);
+      const top = d.top_run || {};
+
+      document.getElementById('liveRigMeta').innerHTML = `
+        <span class="pill pc">Live PC: ${esc(localPc)} (${esc(hw.hostname || 'host')})</span>
+        <span class="pill ts">Checked: ${esc(analyzedTs)}</span>
+        ${top.id ? `<span class="pill">Ref Run: ${esc(top.pc_name || top.node_name)} · ${esc(fmtTimestamp(top.created_at, top.timestamp_local))}</span>` : ''}
+      `;
+
+      document.getElementById('rigTipsBox').innerHTML = (d.rig_tips || []).map(t => `
+        <div class="tip ${esc(t.level)}">
+          <div class="tip-title">${esc(t.title)}</div>
+          <div class="tip-detail">${esc(t.detail)}</div>
+        </div>`).join('');
+
+      const gpuRows = (() => {
+        if (!gpu.available) return '<tr><td>GPU</td><td>None</td></tr>';
+        const gpuList = Array.isArray(gpu.gpus) && gpu.gpus.length > 1 ? gpu.gpus : null;
+        if (!gpuList) {
+          return `<tr><td>GPU</td><td>${esc(gpu.name)} (Driver ${esc(gpu.driver)}, ${gpu.temp_c}°C, ${gpu.vram_used_mib}/${gpu.vram_total_mib} MiB, PCIe Gen${gpu.pcie_gen} x${gpu.pcie_width})</td></tr>`;
+        }
+        return gpuList.map(g =>
+          `<tr><td>GPU ${g.index}</td><td>${esc(g.name)} · ${g.temp_c}°C · ${g.vram_used_mib}/${g.vram_total_mib} MiB · ${g.power_w}/${g.power_limit_w}W · PCIe Gen${g.pcie_gen} x${g.pcie_width}</td></tr>`
+        ).join('') + `<tr><td>Total VRAM / Driver</td><td>${gpu.vram_used_mib}/${gpu.vram_total_mib} MiB · ${gpu.power_w}/${gpu.power_limit_w}W · Driver ${esc(gpu.driver)}</td></tr>`;
+      })();
+
+      document.getElementById('hwDetailBox').innerHTML = `
+        <table>
+          <tr><td>PC / Host</td><td><strong>${esc(localPc)}</strong> · ${esc(hw.hostname)}</td></tr>
+          <tr><td>OS</td><td>${esc(hw.os)}</td></tr>
+          <tr><td>CPU</td><td>${esc(hw.cpu_model)} (${hw.threads} threads)</td></tr>
+          ${gpuRows}
+          <tr><td>RAM / Swap</td><td>${hw.ram_used_gb} / ${hw.ram_total_gb} GiB used (${hw.ram_avail_gb} GiB free) · Swap ${hw.swap_used_mb} MiB</td></tr>
+        </table>`;
+
+      const runAdvice = d.run_advice || [];
+      const countBadge = document.getElementById('adviceCountBadge');
+      if (countBadge) {
+        countBadge.textContent = `${runAdvice.length} run${runAdvice.length === 1 ? '' : 's'} shown`;
+      }
+
+      const feed = document.getElementById('runAdviceFeed');
+      if (!runAdvice.length) {
+        feed.innerHTML = `<div class="empty-state">No run advice entries match that PC or timestamp filter. Click <strong>Clear</strong> to view all runs.</div>`;
+      } else {
+        feed.innerHTML = runAdvice.map(entry => {
+          const tsDisplay = fmtTimestamp(entry.created_at, entry.timestamp_local);
+          const tipsHtml = (entry.insights || []).map(t => `
+            <div class="tip ${esc(t.level || 'info')}">
+              <div class="tip-title">${esc(t.title)}</div>
+              <div class="tip-detail">${esc(t.detail)}</div>
+            </div>`).join('');
+          return `
+            <div class="advice-run-card">
+              <div class="advice-run-head">
+                <div>
+                  <div style="font-weight:800;font-size:14.5px;">${esc(entry.label)}</div>
+                  <div class="meta-badges">
+                    <span class="pill pc">PC: ${esc(entry.pc_name)}${entry.node_name && entry.node_name !== entry.pc_name ? ' (' + esc(entry.node_name) + ')' : ''}</span>
+                    <span class="pill ts" title="${esc(entry.created_at || '')}">Date &amp; Time: ${esc(tsDisplay)}</span>
+                    <span class="pill ${suiteClass(entry.suite)}">${esc(entry.suite_label || entry.suite)}</span>
+                    <span class="pill">${esc(entry.configuration || entry.backend)}</span>
+                    <span class="pill">${esc(entry.model)}</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="pill ok">Score ${entry.score}</span>
+                  <span class="pill">TG ${entry.tg_tps} t/s</span>
+                  <span class="pill">PP ${entry.pp_tps} t/s</span>
+                  <span class="pill">TTFT ${Math.round(entry.ttft_ms)} ms</span>
+                </div>
+              </div>
+              ${tipsHtml}
+            </div>`;
+        }).join('');
+      }
+    }
+
+    (async function init() {
+      await loadHardware();
+      await loadLocalModels();
+      await loadRuns();
+      await loadBladeRunner();
+      await loadInsights();
+      if (allRuns.length) renderRunDetails(allRuns[0]);
+      setInterval(loadHardware, 5000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-binaries:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: The-Testing-Grounds-Windows
+            exe_name: The-Testing-Grounds.exe
+            sep: ";"
+          - os: macos-latest
+            artifact_name: The-Testing-Grounds-macOS
+            exe_name: The-Testing-Grounds
+            sep: ":"
+          - os: ubuntu-latest
+            artifact_name: The-Testing-Grounds-Linux
+            exe_name: The-Testing-Grounds
+            sep: ":"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+      - name: Build single-file executable
+        run: >
+          pyinstaller --onefile --name The-Testing-Grounds
+          --add-data "app.html${{ matrix.sep }}."
+          --add-data "data/testing_grounds.db${{ matrix.sep }}data"
+          launch.py
+      - name: Package zip
+        shell: bash
+        run: |
+          mkdir -p release_pkg
+          cp "dist/${{ matrix.exe_name }}" release_pkg/
+          cp README.md release_pkg/
+          python -c "import shutil; shutil.make_archive('${{ matrix.artifact_name }}', 'zip', 'release_pkg')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_name }}.zip
+
+  build-portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create cross-platform portable zip
+        run: |
+          mkdir -p portable/The-Testing-Grounds
+          cp launch.py server.py benchmarks.py blade_runner.py storage.py app.html README.md Start-Windows.bat Start-Mac.command start-linux.sh portable/The-Testing-Grounds/
+          cp -r data portable/The-Testing-Grounds/
+          chmod +x portable/The-Testing-Grounds/Start-Mac.command portable/The-Testing-Grounds/start-linux.sh
+          (cd portable && zip -r ../The-Testing-Grounds-Portable.zip The-Testing-Grounds)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: The-Testing-Grounds-Portable
+          path: The-Testing-Grounds-Portable.zip
+
+  publish-release:
+    needs: [build-binaries, build-portable]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.zip
+          generate_release_notes: true
